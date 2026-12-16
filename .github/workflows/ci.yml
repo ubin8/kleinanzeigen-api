@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install pinned npm
+        run: npm install --global npm@11.21.3
+      - name: Verify npm version
+        run: test "$(npm --version)" = "11.21.3"
+      - name: Install dependencies
+        run: npm ci --strict-allow-scripts
+      - name: Lint
+        run: npm run lint
+      - name: Type check
+        run: npm run typecheck
+      - name: Test
+        run: npm test
+      - name: Coverage
+        run: npm run test:coverage
+      - name: Build
+        run: npm run build
+      - name: Package contents
+        run: npm pack --dry-run
+      - name: Consumer installation smoke test
+        run: npm run test:package

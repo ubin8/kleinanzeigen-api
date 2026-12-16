@@ -1,65 +1,220 @@
-# Kleinanzeigen API
+# kleinanzeigen-api
 
-An independent, open-source TypeScript SDK for working with Kleinanzeigen listing data through modular providers.
+A library-first TypeScript SDK for normalized Kleinanzeigen-style listings, with an optional self-hosted REST server. The library currently ships with a deterministic mock provider. It does not retrieve live Kleinanzeigen data.
 
-> **Work in progress:** The SDK is currently being refactored from a REST-first prototype into a library-first package. Real Kleinanzeigen marketplace data is not available through this project at present. The existing mock provider uses synthetic listings only.
+> **Development status:** Version 0.2.0 is under development and has not been published to npm. The npm package name and registry availability must be confirmed before a release.
 
-## Project goals
+This independent project is not affiliated with, endorsed by, or sponsored by Kleinanzeigen. Mock listings are fictional fixtures and must not be presented as real offers.
 
-- Use the SDK directly in JavaScript and TypeScript applications without running a dedicated API server.
-- Provide a typed interface for listing search, filters, pagination and listing details.
-- Support interchangeable data providers, input validation and predictable error handling.
-- Offer an optional self-hosted REST server for HTTP-based integrations.
-- Keep the core library lightweight and independently testable.
+## Features
 
-## Planned usage
+- Typed KleinanzeigenClient with search and listing-detail methods.
+- Framework-independent ListingProvider interface and injectable providers.
+- 72 deterministic synthetic listings with filters, sorting, and pagination.
+- Zod validation and typed errors.
+- Optional Fastify REST server with Swagger UI and OpenAPI 3.1.
+- REST API-key authentication, rate limiting, CORS controls, and trusted-proxy allowlists.
+- No maintainer-operated API service, database, cache, or account requirement.
 
-The following example illustrates the intended public SDK interface. It is not yet a released API.
+## Installation
 
-```ts
+After an authorized npm release, install the library with:
+
+~~~sh
+npm install kleinanzeigen-api
+~~~
+
+The package has not been published yet. To build and use it locally, see [Development](#development).
+
+## Quick start
+
+Select a provider explicitly so synthetic data is visible in the result provenance:
+
+~~~ts
 import { KleinanzeigenClient, MockProvider } from "kleinanzeigen-api";
 
 const client = new KleinanzeigenClient({
   provider: new MockProvider(),
+  timeout: 10_000
 });
 
 const results = await client.search({
-  query: "iPhone",
+  query: "iPhone 15 Pro",
   maxPrice: 600,
-  limit: 10,
+  shipping: true,
+  limit: 20
 });
 
-console.log(results);
-```
+console.log(results.listings);
+console.log(results.source); // "mock"
+~~~
 
-This example uses synthetic data, not real marketplace listings. Installation instructions and supported exports will be documented after package verification. No npm release is announced here.
+The library does not read environment files, start a server, open network connections on import, or write to the console. A provider only performs external requests if its implementation is explicitly selected and called.
+
+## Client configuration
+
+KleinanzeigenClient requires a ListingProvider. The optional timeout defaults to 10 seconds and accepts values from 100 to 30,000 milliseconds. Each client owns its provider and timeout; there is no global configuration.
+
+~~~ts
+const client = new KleinanzeigenClient({
+  provider: new MockProvider(),
+  timeout: 5_000
+});
+~~~
+
+Pass an AbortSignal as the second argument to cancel an operation:
+
+~~~ts
+const controller = new AbortController();
+const pending = client.search({ query: "bicycle" }, controller.signal);
+controller.abort();
+await pending;
+~~~
+
+Cancellation rejects the pending operation with the supplied abort reason. Providers receive a signal and should stop their work when it is aborted.
+
+## Search
+
+Search uses camelCase options and returns application data, not an HTTP envelope. Filters, sorting, and pagination are applied by the selected provider.
+
+| Option | Type | Constraints |
+|---|---|---|
+| query | string | Case-insensitive title/description match; 1–120 characters |
+| category | string | Category ID or name; 1–100 characters |
+| location | string | City, postal code, or state; 1–100 characters |
+| minPrice, maxPrice | number | Finite, nonnegative EUR, at most two decimal places |
+| priceType | enum | fixed, negotiable, free, on_request |
+| condition | enum | new, like_new, very_good, good, fair, poor |
+| sellerType | enum | private, commercial |
+| shipping | boolean | Omitted means no filter; false is preserved |
+| sort | enum | newest (default), price_asc, price_desc |
+| page | integer | 1-based; default 1; offset capped at 10,000 |
+| limit | integer | 1–50; default 20 |
+
+Unknown options and unsupported filters such as radius are rejected. Price filters exclude unknown prices. Providers must keep unknown prices/dates last in the relevant sorts, use listing IDs as stable tie-breakers, and report hasNext accurately.
+
+~~~ts
+const result = await client.search({
+  query: "iphone",
+  category: "electronics-phones",
+  minPrice: 100,
+  maxPrice: 600,
+  priceType: "negotiable",
+  condition: "very_good",
+  sellerType: "private",
+  shipping: false,
+  sort: "price_asc",
+  page: 1,
+  limit: 10
+});
+~~~
+
+The result contains listings, pagination { page, limit, hasNext }, and source. No total count is fabricated. Every listing uses the normalized snake_case data fields already established by the REST API, including explicit nullable values.
+
+## Listing details
+
+getListing returns a source-tagged result or null when the provider reports no matching listing:
+
+~~~ts
+const result = await client.getListing("mock-001");
+
+if (result) {
+  console.log(result.listing.title);
+  console.log(result.source); // "mock"
+}
+~~~
+
+## Public types
+
+The package exports KleinanzeigenClientOptions, Listing, ListingPrice, ListingLocation, ListingCategory, ListingSeller, ListingCondition, PriceType, ListingSearchOptions, ListingSearchResult, Pagination, ListingProvider, MockProvider, provider result types, Zod model schemas, and typed error classes. Import only from the package root; internal source paths are not part of the compatibility contract.
+
+## Custom providers
+
+Implement ListingProvider for a data source you are authorized to use. It must expose a stable non-empty source label, return normalized listings, apply every supplied search filter, provide deterministic sorting and pagination, validate/normalize its own upstream data, honor AbortSignal where possible, and throw typed provider errors. Do not silently fall back to MockProvider.
+
+~~~ts
+import type { ListingProvider } from "kleinanzeigen-api";
+
+const provider: ListingProvider = {
+  source: "local-example",
+  async search(options, signal) {
+    signal?.throwIfAborted();
+    // Replace this example with authorized data access and full filter handling.
+    return {
+      listings: [],
+      page: options.page,
+      limit: options.limit,
+      hasNext: false
+    };
+  },
+  async getById(_id, signal) {
+    signal?.throwIfAborted();
+    return null;
+  }
+};
+~~~
+
+An executable example is in [examples/custom-provider.ts](examples/custom-provider.ts).
+
+## Errors
+
+The library exports KleinanzeigenError, ValidationError, UnsupportedFilterError, ProviderError, ProviderUnavailableError, ProviderTimeoutError, and ClientConfigurationError. Validation issues contain field paths and safe messages. Provider failures are sanitized; raw upstream responses are not returned.
+
+## Optional REST server
+
+The private package at packages/rest-server consumes the public KleinanzeigenClient API. It preserves the v1 endpoints and response envelope:
+
+- GET /api/v1/health
+- GET /api/v1/listings
+- GET /api/v1/listings/:id
+- GET /docs
+- GET /openapi.json
+
+To run it locally, copy .env.example to .env and run npm run dev. The server requires no account or maintainer-issued key; optional API-key protection is configured by the self-hosting operator. It remains optional and is excluded from the core npm tarball.
+
+### Docker self-hosting
+
+~~~sh
+docker compose up --build
+~~~
+
+The server binds to 0.0.0.0 in the container and publishes on 127.0.0.1:3000 by default. Server configuration and proxy trust are documented in .env.example and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Development
+
+Requirements: Node.js 22 or later and npm 11.21.3. The root package is the SDK; packages/rest-server is a private npm workspace.
+
+~~~sh
+npm ci --strict-allow-scripts
+npm run dev
+npm run lint
+npm run typecheck
+npm test
+npm run test:coverage
+npm run build
+npm pack --dry-run
+npm run test:package
+~~~
+
+The npm install-script policy permits only the reviewed esbuild version in the lockfile. Tests use deterministic fixtures and Fastify injection; they do not call marketplace services.
 
 ## Roadmap
 
-| Milestone | Status |
-| --- | --- |
-| REST API and mock-provider foundation | Local prototype completed |
-| Library-first SDK migration | In progress |
-| npm packaging and consumer tests | Pending |
-| Optional REST server compatibility | Pending migration verification |
-| Authorized live data provider | Blocked by data access |
+- v0.2.0: library-first client, provider API, optional REST workspace, consumer tests, and package build.
+- v0.3.0: categories, location search, bounded cache, and more normalized metadata.
+- v1.0.0: stable SDK and REST contracts, complete deployment/security documentation, and an authorized live provider only if access is granted.
+- Future: price statistics/history, similar listings, notifications, webhooks, Python SDK, MCP server, and other authorized providers.
 
-Follow the [library migration](https://github.com/ubin8/kleinanzeigen-api/issues/1), [release preparation](https://github.com/ubin8/kleinanzeigen-api/issues/2) and [data access research](https://github.com/ubin8/kleinanzeigen-api/issues/3) for progress.
+See [docs/ROADMAP.md](docs/ROADMAP.md), [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md), and [docs/LIVE_PROVIDER_PLAN.md](docs/LIVE_PROVIDER_PLAN.md). Planned features are not implemented.
 
-## Data access
+## Data access limitations
 
-The project does not currently have a verified, authorized marketplace search interface. A live provider depends on documented access, appropriate permissions and a stable upstream contract. The SDK will not silently substitute synthetic data for failed live requests.
+The included provider generates synthetic fixture data only. An authorized live integration has not been established. A custom provider must respect platform terms, access permissions, privacy obligations, and redistribution rights. Do not scrape, reverse-engineer authentication, bypass CAPTCHAs or access restrictions, or treat a third-party API key as platform authorization.
 
-## Contributing
+## Contributing and security
 
-Feedback, bug reports and suggestions are welcome through [GitHub Issues](https://github.com/ubin8/kleinanzeigen-api/issues). Development and contribution instructions will be added when the SDK migration is complete.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for workflow and [SECURITY.md](SECURITY.md) for reporting vulnerabilities. Public exports and the existing REST v1 contract are compatibility surfaces. Document breaking library changes and use a major version for released breaking changes.
 
-## License and affiliation
+## License and non-affiliation
 
-The intended license is MIT; the license file will accompany the source code.
-
-This is an independent community project and is not affiliated with, endorsed by or an official product of Kleinanzeigen.
-
----
-
-This preliminary README will be updated after the SDK refactoring and verification.
+Original project code is licensed under the [MIT License](LICENSE). The license does not apply to third-party marketplace data. This independent project is not affiliated with, endorsed by, or sponsored by Kleinanzeigen.

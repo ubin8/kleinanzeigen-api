@@ -1,0 +1,78 @@
+{
+  "name": "kleinanzeigen-api",
+  "version": "0.2.0",
+  "packageManager": "npm@11.21.3",
+  "description": "A TypeScript client and provider toolkit for normalized Kleinanzeigen listings.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ubin8/kleinanzeigen-api"
+  },
+  "homepage": "https://github.com/ubin8/kleinanzeigen-api#readme",
+  "bugs": {
+    "url": "https://github.com/ubin8/kleinanzeigen-api/issues"
+  },
+  "keywords": [
+    "kleinanzeigen",
+    "listings",
+    "marketplace",
+    "typescript",
+    "sdk",
+    "mock-provider"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src",
+    "examples",
+    "docs",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "workspaces": [
+    "packages/rest-server"
+  ],
+  "scripts": {
+    "dev": "npm run build:library && tsx watch packages/rest-server/src/server.ts",
+    "start": "node packages/rest-server/dist/server.js",
+    "build": "npm run build:library && npm run build:server",
+    "build:library": "node scripts/clean-dist.mjs library && tsc -p tsconfig.build.json",
+    "build:server": "npm run build --workspace @kleinanzeigen-api/rest-server",
+    "lint": "biome lint .",
+    "lint:fix": "biome lint --write .",
+    "format": "biome format --write src tests packages examples scripts docs README.md AGENTS.md CONTRIBUTING.md SECURITY.md CHANGELOG.md biome.json package.json tsconfig.json tsconfig.build.json vitest.config.ts",
+    "typecheck": "npm run build:library && tsc --noEmit && npm run typecheck --workspace @kleinanzeigen-api/rest-server",
+    "test": "npm run build:library && vitest run",
+    "test:watch": "npm run build:library && vitest",
+    "test:coverage": "npm run build:library && vitest run --coverage",
+    "test:package": "sh scripts/package-smoke.sh",
+    "prepack": "npm run build:library"
+  },
+  "dependencies": {
+    "zod": "^4.5.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.3.0",
+    "@types/node": "^24.9.1",
+    "@vitest/coverage-v8": "^4.0.0",
+    "tsx": "^4.20.6",
+    "typescript": "^6.0.2",
+    "vitest": "^4.0.0"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  }
+}
