@@ -1,10 +1,14 @@
-# kleinanzeigen-api
+# Kleinanzeigen API
+
+[![CI](https://github.com/ubin8/kleinanzeigen-api/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ubin8/kleinanzeigen-api/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE) [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22-339933)](https://nodejs.org/) [![Status](https://img.shields.io/badge/status-experimental-orange)](https://github.com/ubin8/kleinanzeigen-api/issues/2)
 
 A library-first TypeScript SDK for normalized Kleinanzeigen-style listings, with an optional self-hosted REST server. The library currently ships with a deterministic mock provider. It does not retrieve live Kleinanzeigen data.
 
-> **Development status:** Version 0.2.0 is under development and has not been published to npm. The npm package name and registry availability must be confirmed before a release.
+> **Experimental SDK (0.2.0) — mock data only.** The source is available on GitHub, and the packed library has passed local JavaScript and TypeScript consumer tests. No npm release or live marketplace integration is available yet.
 
 This independent project is not affiliated with, endorsed by, or sponsored by Kleinanzeigen. Mock listings are fictional fixtures and must not be presented as real offers.
+
+[Quick start](#quick-start) · [Search API](#search) · [Custom providers](#custom-providers) · [Development](#development) · [Roadmap](#roadmap)
 
 ## Features
 
@@ -18,13 +22,24 @@ This independent project is not affiliated with, endorsed by, or sponsored by Kl
 
 ## Installation
 
-After an authorized npm release, install the library with:
+**Available now: install from a locally built tarball.** Requires Node.js 22 or later. The SDK is ESM-only and includes TypeScript declarations. The consumer does not need Fastify, Docker, or a running server.
+
+In a development terminal:
 
 ~~~sh
-npm install kleinanzeigen-api
+git clone https://github.com/ubin8/kleinanzeigen-api.git
+cd kleinanzeigen-api
+npx --yes --package=npm@11.21.3 -- npm ci --strict-allow-scripts
+npm pack
 ~~~
 
-The package has not been published yet. To build and use it locally, see [Development](#development).
+In a separate consumer project, replace the example path with the actual location of the generated tarball:
+
+~~~sh
+npm install /path/to/kleinanzeigen-api/kleinanzeigen-api-0.2.0.tgz
+~~~
+
+Run the quick-start example in a TypeScript ESM project or as JavaScript in a `.mjs` file. After a future npm publication, the intended installation command is `npm install kleinanzeigen-api`; that command is not available from the public registry at present.
 
 ## Quick start
 
@@ -198,6 +213,10 @@ npm run test:package
 
 The npm install-script policy permits only the reviewed esbuild version in the lockfile. Tests use deterministic fixtures and Fastify injection; they do not call marketplace services.
 
+## Verification
+
+The library and optional REST workspace are checked by [GitHub Actions](https://github.com/ubin8/kleinanzeigen-api/actions). Local verification of the initial 0.2.0 SDK commit on Node.js 22.23.4 and npm 11.21.3 passed strict dependency installation, lint, type checking, 56 automated tests, both builds and the packaged JavaScript/TypeScript consumer smoke tests. Statement coverage was 94.89%. These figures describe that local run, not a live-data or production-readiness guarantee. Docker and real-network REST startup after the migration still require separate verification.
+
 ## Roadmap
 
 - v0.2.0: library-first client, provider API, optional REST workspace, consumer tests, and package build.
@@ -205,7 +224,7 @@ The npm install-script policy permits only the reviewed esbuild version in the l
 - v1.0.0: stable SDK and REST contracts, complete deployment/security documentation, and an authorized live provider only if access is granted.
 - Future: price statistics/history, similar listings, notifications, webhooks, Python SDK, MCP server, and other authorized providers.
 
-See [docs/ROADMAP.md](docs/ROADMAP.md), [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md), and [docs/LIVE_PROVIDER_PLAN.md](docs/LIVE_PROVIDER_PLAN.md). Planned features are not implemented.
+See [docs/ROADMAP.md](docs/ROADMAP.md), [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md), and [docs/LIVE_PROVIDER_PLAN.md](docs/LIVE_PROVIDER_PLAN.md). Planned features are not implemented. Track [SDK migration (#1)](https://github.com/ubin8/kleinanzeigen-api/issues/1), [release preparation (#2)](https://github.com/ubin8/kleinanzeigen-api/issues/2), and [authorized data access (#3)](https://github.com/ubin8/kleinanzeigen-api/issues/3).
 
 ## Data access limitations
 
